@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Floating flower garden · @arpita_techai</title>
+<title>Flower garden for Lahari - by Hari/title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
   #ui { position: fixed; left: 12px; top: 12px; z-index: 2; display: flex; gap: 8px; }
@@ -15,7 +15,7 @@
 </head>
 <body>
 <div id="ui"><button id="replay">🌸 Play again</button><label>📷 Your photo<input id="photo" type="file" accept="image/*"></label></div>
-<div id="credit">made by @arpita_techai</div>
+<div id="credit">Happy Birthday Lahari ❤️</div>
 <script type="module">
 // Floating flower garden: a heart-shaped meadow under a night sky. Every flower blinks like a fairy light,
 // butterflies fly above them, the camera spirals down from the sky, and then the flowers lift off and
@@ -28,15 +28,15 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // ---------------------------------------------------------------- settings (change these!)
-const FLOWERS = 3500;                 // flowers inside the heart
+const FLOWERS = 4000;                 // flowers inside the heart
 const MEADOW = 2500;                  // flowers around the heart
 const HEART_SIZE = 5;                 // how big the heart is
 const BLINK_SPEED = 3;                // fairy-light blinks per second
-const BUTTERFLIES = 70;
+const BUTTERFLIES = 100;
 const FLOWER_COLOURS = ['#ff4f8b', '#ffb03a', '#b45cff', '#4f8bff', '#ff7ad9', '#fff2c4'];
 const RIM_COLOUR = '#ffffff';         // the flowers on the heart's border
 const SPIRAL_TIME = 7;                // seconds for the camera to come down
-const PHOTO_PETALS = 5000;            // petals that build your photo
+const PHOTO_PETALS = 7000;            // petals that build your photo
 
 // ---------------------------------------------------------------- scene
 const renderer = new THREE.WebGLRenderer({ antialias: true });
