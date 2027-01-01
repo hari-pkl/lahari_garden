@@ -41,13 +41,13 @@ const RIM_COLOUR = '#f3e6ea';
 // ---------------- scene
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; document.body.appendChild(renderer.domElement);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1; document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x02030a); scene.fog = new THREE.FogExp2(0x02030a, 0.035);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 300);
 const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.enabled = false;
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.25, 0.86); composer.addPass(bloom);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.4, 0.75); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshBasicMaterial({ color: 0x030805 }));
@@ -83,7 +83,7 @@ function wingTexture(colour) {
   wing(); x.fillStyle = g; x.globalAlpha = 0.85; x.fill(); x.globalAlpha = 1;
   x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 2;
   for (const [a, b] of [[225, 35], [210, 80], [160, 120], [165, 215], [120, 232], [70, 215]]) { x.beginPath(); x.moveTo(10, 128); x.quadraticCurveTo(a / 2, (b + 128) / 2 - 14, a, b); x.stroke(); }
-  wing(); x.shadowColor = '#ffd45a'; x.shadowBlur = 6; x.strokeStyle = '#ffe7a0'; x.lineWidth = 5; x.stroke();
+  wing(); x.shadowColor = '#ffd45a'; x.shadowBlur = 12; x.strokeStyle = '#ffe7a0'; x.lineWidth = 5; x.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -99,8 +99,8 @@ function inHeart(x, z) {
   return inside;
 }
 const U = { uTime: { value: 0 }, uTex: { value: flowerTexture() }, uScale: { value: innerHeight * 1.2 * renderer.getPixelRatio() } };
-scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x203018, 1.1));
-const sun = new THREE.DirectionalLight(0xfff0dd, 1.5); sun.position.set(4, 8, 5); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x203018, 1.4));
+const sun = new THREE.DirectionalLight(0xfff0dd, 1.8); sun.position.set(4, 8, 5); scene.add(sun);
 
 // one curved 3D petal: darker at the base, light at the tip
 function petal(len, wid, cup, lift, turn, point) {
@@ -130,7 +130,7 @@ petalMat.onBeforeCompile = (sh) => {   // soft glow and fairy-light twinkle
   sh.uniforms.uTime = U.uTime;
   sh.vertexShader = 'varying float vPh;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPh = instanceMatrix[3].x * 17. + instanceMatrix[3].z * 31.;');
   sh.fragmentShader = 'uniform float uTime; varying float vPh;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-    `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (0.05 + 0.1 * pow(vColor.r, 3.) + 0.35 * pow(max(0., sin(uTime * ${BLINK_SPEED.toFixed(1)} + vPh)), 12.));`);
+    `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (0.14 + 0.28 * pow(vColor.r, 3.) + 0.6 * pow(max(0., sin(uTime * ${BLINK_SPEED.toFixed(1)} + vPh)), 12.));`);
 };
 const beds = [[], [], [], []], dummy = new THREE.Object3D();
 function plant(x, z, type, colour, size, y) { beds[type].push({ x, y, z, colour, size }); }
@@ -163,7 +163,7 @@ field(blade, new THREE.MeshStandardMaterial(), Array.from({ length: 7000 }, () =
 // glowing butterflies with two flapping wings
 const bf = [], wingGeo = new THREE.PlaneGeometry(1, 1); wingGeo.rotateX(-Math.PI / 2); wingGeo.translate(0.5, 0, 0);
 const wingMats = ['#2f7bff', '#ff2f7e', '#28e0c0', '#a24bff', '#e8f0ff'].map((c) =>
-  new THREE.MeshBasicMaterial({ map: wingTexture(c), side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+  new THREE.MeshBasicMaterial({ map: wingTexture(c), side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 const bodyGeo = new THREE.SphereGeometry(0.1, 8, 6), bodyMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
 for (let i = 0; i < BUTTERFLIES; i++) {
   const mat = wingMats[i % wingMats.length];
@@ -176,7 +176,7 @@ for (let i = 0; i < BUTTERFLIES; i++) {
 
 // clusters of tiny white blossoms
 const bunch = mergeGeometries(Array.from({ length: 12 }, () => new THREE.SphereGeometry(0.16 + Math.random() * 0.1, 6, 4).translate(Math.random() * 2 - 1, Math.random() * 0.8, Math.random() * 2 - 1)));
-field(bunch, new THREE.MeshStandardMaterial({ color: 0xd8cfc0, emissive: 0x1c1814 }), Array.from({ length: 450 }, () => ({ colour: '#ffffff' })), () => {
+field(bunch, new THREE.MeshStandardMaterial({ color: 0xeee4d6, emissive: 0x3c322a }), Array.from({ length: 450 }, () => ({ colour: '#ffffff' })), () => {
   const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 11;
   dummy.position.set(Math.cos(a) * r, 0.2 + Math.random() * 0.25, Math.sin(a) * r); dummy.scale.setScalar(0.08 + Math.random() * 0.07); dummy.rotation.set(0, Math.random() * 6, 0);
 });
@@ -184,7 +184,7 @@ field(bunch, new THREE.MeshStandardMaterial({ color: 0xd8cfc0, emissive: 0x1c181
 // floating fairy dust
 const dust = new THREE.BufferGeometry();
 dust.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 1800 }, (_, i) => i % 3 === 1 ? 0.3 + Math.random() * 4 : (Math.random() - 0.5) * 18), 3));
-const sparkles = new THREE.Points(dust, new THREE.PointsMaterial({ color: 0xffe9b0, size: 0.025, opacity: 0.6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const sparkles = new THREE.Points(dust, new THREE.PointsMaterial({ color: 0xffe9b0, size: 0.035, opacity: 0.85, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 scene.add(sparkles);
 
 // ---------------- petals float into the picture, stay as flowers
@@ -269,7 +269,7 @@ renderer.setAnimationLoop(() => {
   }
   const go = petals ? Math.max(0, (t - SPIRAL_TIME) / 3) : 0;
   if (petals) petals.material.uniforms.uGo.value = go;
-  bloom.strength = 0.22 * (1 - 0.95 * Math.min(go, 1));      // less glow so the face stays sharp
+  bloom.strength = 0.45 * (1 - 0.95 * Math.min(go, 1));      // less glow so the face stays sharp
   wish.style.opacity = THREE.MathUtils.clamp((t - SPIRAL_TIME) / 2, 0, 1);
   sparkles.rotation.y = T * 0.04; sparkles.position.y = Math.sin(T * 0.7) * 0.15;
   for (const b of bf) {
