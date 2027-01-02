@@ -7,18 +7,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
-  #ui { position: fixed; left: 12px; top: 12px; z-index: 2; display: flex; gap: 8px; }
+  #ui { flex-wrap: wrap; position: fixed; left: 12px; top: 12px; z-index: 2; display: flex; gap: 8px; }
   button, label { background: #1b0f1f; color: #ffc6e6; border: 1px solid #5a2b52; border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
   input { display: none; }
-  #wish { position: fixed; left: 0; right: 0; top: 9vh; z-index: 1; text-align: center; color: #ffd9ee; pointer-events: none; opacity: 0;
-          font: 700 clamp(32px, 9vw, 64px)/1.15 'Dancing Script', cursive; text-shadow: 0 0 12px #ff4f8b, 0 0 30px #ff4f8b; }
   #credit { position: fixed; right: 12px; bottom: 10px; color: #f3dcea; font-size: 12px; opacity: .55; }
+  #intro { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 28px; text-align: center; background: #050414; color: #ffd9ee; font: 700 clamp(24px, 6.5vw, 40px)/1.5 'Dancing Script', cursive; }
+  #say { max-width: 620px; min-height: 6em; } #say.wish { min-height: 0; font-size: clamp(38px, 11vw, 72px); line-height: 1.25; text-shadow: 0 0 30px #ff4f8b; }
+  #go { font-size: 18px; padding: 12px 28px; }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
-<div id="ui"><button id="replay">🌸 Play again</button><label>📷 Your photo<input id="photo" type="file" accept="image/*"></label></div>
-<div id="wish"></div>
+<div id="ui"><button id="replay">🌸 Play again</button><button id="mute">🔊</button><label>📷 Add photo<input id="photo" type="file" accept="image/*"></label></div>
+<div id="intro"><div id="say">Something made just for you 🌸</div><button id="go">Tap to open</button></div>
 <div id="credit">made by Hari, thx arpita_techai</div>
 <script type="module">
 // Floating flower garden, by @arpita_techai
@@ -33,8 +34,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // ---------------- settings (change these!)
 const DEFAULT_PHOTO = 'photo.jpg';    // put this file next to index.html
 const BIRTHDAY_NAME = 'Jhansi Lahari';
-const PHOTO_DETAIL = 100;             // flowers across your photo (higher = clearer, lower = bigger flowers)
-const FLOWERS = 2200, MEADOW = 1600, HEART_SIZE = 5, BLINK_SPEED = 3, BUTTERFLIES = 85, SPIRAL_TIME = 7;
+const PHOTO_DETAIL = 130;             // flowers across your photo (higher = clearer, lower = bigger flowers)
+const FLOWERS = 2000, MEADOW = 2500, HEART_SIZE = 5, BLINK_SPEED = 3, BUTTERFLIES = 85, SPIRAL_TIME = 7;
 const FLOWER_COLOURS = ['#ff4f8b', '#ffb03a', '#b45cff', '#4f8bff', '#ff7ad9', '#fff2c4'];
 const RIM_COLOUR = '#f3e6ea';
 
@@ -138,7 +139,7 @@ for (let i = 0; i < 260; i++) { const [hx, hz] = heart(i / 260 * Math.PI * 2), k
 for (let n = 0; n < FLOWERS + MEADOW;) {
   let x, z;
   if (n < FLOWERS) { x = (Math.random() - 0.5) * HEART_SIZE * 2.2; z = (Math.random() - 0.5) * HEART_SIZE * 2.2; if (!inHeart(x, z)) continue; }
-  else { const a = Math.random() * 6.283, r = HEART_SIZE + Math.random() * 11; x = Math.cos(a) * r; z = Math.sin(a) * r; if (inHeart(x, z)) continue; }
+  else { const a = Math.random() * 6.283, r = HEART_SIZE + Math.random() * 10; x = Math.cos(a) * r; z = Math.sin(a) * r; if (inHeart(x, z)) continue; }
   plant(x, z, Math.floor(Math.random() * 4), FLOWER_COLOURS[Math.floor(Math.random() * FLOWER_COLOURS.length)], 0.17 + Math.random() * 0.13, 0.15 + Math.random() * 0.35); n++;
 }
 const tintC = new THREE.Color();
@@ -187,66 +188,94 @@ dust.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ leng
 const sparkles = new THREE.Points(dust, new THREE.PointsMaterial({ color: 0xffe9b0, size: 0.035, opacity: 0.85, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 scene.add(sparkles);
 
-// ---------------- petals float into the picture, stay as flowers
-let petals = null, picH = 0, start = performance.now();
-const wish = document.getElementById('wish');
-wish.textContent = 'Happy Birthday' + (BIRTHDAY_NAME ? ', ' + BIRTHDAY_NAME : '') + '! 🎂';
+// ---------------- the photo made of flowers
+let petals = null, start = 0, mode = 'intro', photo = null;
+const $ = (id) => document.getElementById(id);
 
-function buildPicture(img) {
-  if (petals) { scene.remove(petals); petals.geometry.dispose(); petals.material.dispose(); }
-  const ratio = img.height / img.width;
-  const viewH = 2 * 12 * Math.tan(THREE.MathUtils.degToRad(22.5));
-  const PW = Math.min(viewH * camera.aspect * 0.9, 5.6 / ratio); picH = PW * ratio;
+const face = new THREE.Scene();
+function buildPicture() {
+  if (petals) { face.remove(petals); petals.geometry.dispose(); petals.material.dispose(); petals = null; }
+  if (!photo) return;
+  const ratio = photo.height / photo.width;
+  const PW = Math.min(9.94 * camera.aspect * 0.94, 6.4 / ratio), PH = PW * ratio;
   const W = PHOTO_DETAIL, H = Math.max(1, Math.min(300, Math.round(W * ratio)));
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'); x.filter = 'contrast(1.15) saturate(1.1)'; x.drawImage(img, 0, 0, W, H); const px = x.getImageData(0, 0, W, H).data;
-  const p = [], from = [], cl = [], d = [], tint = new THREE.Color();
-  for (let row = 0; row < H; row++) for (let n = 0; n < W; n++) {      // even grid, dark pixels kept
+  const x = c.getContext('2d'); x.drawImage(photo, 0, 0, W, H); const px = x.getImageData(0, 0, W, H).data;
+  const p = [], from = [], cl = [], d = [];
+  for (let row = 0; row < H; row++) for (let n = 0; n < W; n++) {
     const i = (row * W + n) * 4;
-    p.push(((n + 0.5) / W - 0.5) * PW, 4 + (0.5 - (row + 0.5) / H) * picH, Math.random() * 0.04);
-    from.push((Math.random() - 0.5) * HEART_SIZE * 2, 0.3, (Math.random() - 0.5) * HEART_SIZE * 2);
-    tint.setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, THREE.SRGBColorSpace); cl.push(tint.r, tint.g, tint.b);
-    d.push(PW / W * 1.7, Math.random());
+    p.push(((n + 0.5) / W - 0.5) * PW + (Math.random() - 0.5) * PW / W, 4 + (0.5 - (row + 0.5) / H) * PH, Math.random() * 0.06);
+    const a = Math.random() * 6.28, r = 1 + Math.random() * 6; from.push(Math.cos(a) * r, Math.random() * 8, Math.sin(a) * r);
+    cl.push(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255);          // exact photo colour
+    d.push(PW / W * 1.8, Math.random());
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aFrom', new THREE.Float32BufferAttribute(from, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setAttribute('aDat', new THREE.Float32BufferAttribute(d, 2));
+  const g = new THREE.BufferGeometry(), set = (name, arr, size) => g.setAttribute(name, new THREE.Float32BufferAttribute(arr, size));
+  set('position', p, 3); set('aFrom', from, 3); set('color', cl, 3); set('aDat', d, 2);
   petals = new THREE.Points(g, new THREE.ShaderMaterial({
     uniforms: { ...U, uGo: { value: 0 } }, vertexColors: true,
-    vertexShader: `attribute vec3 aFrom; attribute vec2 aDat; uniform float uScale, uGo; varying vec3 vCol; varying vec2 vCell;
+    vertexShader: `attribute vec3 aFrom; attribute vec2 aDat; uniform float uTime, uScale, uGo; varying vec3 vCol; varying vec2 vCell;
       void main(){
-        float w = smoothstep(aDat.y * 0.5, aDat.y * 0.5 + 0.5, uGo);
-        vec3 P = mix(aFrom + vec3(0., w * 4., 0.), position, w * w);
+        float w = smoothstep(aDat.y * 0.5, aDat.y * 0.5 + 0.5, uGo), s = (1. - w) * 5.;
+        vec3 F = vec3(aFrom.x * cos(s) - aFrom.z * sin(s), aFrom.y, aFrom.x * sin(s) + aFrom.z * cos(s));
+        vec3 P = mix(F, position, w * w * (3. - 2. * w));
+        P.x += sin(position.y * 1.1 + uTime * 0.9) * 0.05 * w;
+        P.z += sin(position.x * 1.3 + position.y * 0.6 - uTime * 1.1) * 0.22 * w;
         vec4 mv = modelViewMatrix * vec4(P, 1.); gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(aDat.x * uScale / -mv.z, 40.); vCol = color;
-        float k = floor(aDat.y * 4.); vCell = vec2(mod(k, 2.), floor(k / 2.));   // 4 flower shapes
+        float tw = pow(max(0., sin(uTime * 2.5 + aDat.y * 90.)), 20.);
+        gl_PointSize = min(aDat.x * uScale / -mv.z * (1. + 0.35 * tw), 40.);
+        vCol = color * (1. + 0.25 * tw);
+        float k = floor(aDat.y * 4.); vCell = vec2(mod(k, 2.), floor(k / 2.));
       }`,
     fragmentShader: `uniform sampler2D uTex; varying vec3 vCol; varying vec2 vCell;
-      void main(){
-        float a = texture2D(uTex, (vCell + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 2.).a;
-        float d = length(gl_PointCoord - 0.5);
-        if (a < 0.3 && d > 0.36) discard;
-        float shade = a < 0.3 ? 0.55 : (d < 0.08 ? 1.25 : 1.05);   // petals bright, gaps darker
-        gl_FragColor = vec4(vCol * shade, 1.);
-      }`,
+      void main(){ float a = texture2D(uTex, (vCell + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 2.).a;
+        float d = length(gl_PointCoord - 0.5); if (a < 0.3 && d > 0.34) discard;
+        gl_FragColor = vec4(vCol * (a < 0.3 ? 0.9 : 1.03), 1.); }`,
   }));
-  scene.add(petals); start = performance.now(); controls.enabled = false;
+  petals.frustumCulled = false; face.add(petals);
 }
 
-let userPicked = false;
-document.getElementById('photo').onchange = (e) => {
-  const f = e.target.files[0]; if (!f) return; userPicked = true;
-  const img = new Image(); img.onload = () => buildPicture(img); img.src = URL.createObjectURL(f);
+// ---------------- sound: uses music.mp3 if you add one, otherwise soft chimes
+let audio = null, muted = false, song = new Audio('music.mp3'), noSong = false;
+song.loop = true; song.onerror = () => { noSong = true; };
+function chime() {
+  if (audio && !muted && noSong) {
+    const notes = [523, 587, 659, 784, 880, 1047], o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.frequency.value = notes[Math.floor(Math.random() * notes.length)];
+    g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 2);
+  }
+  setTimeout(chime, 450);
+}
+function startSound() {
+  if (audio) return;
+  audio = new (window.AudioContext || window.webkitAudioContext)(); song.play().catch(() => { noSong = true; }); chime();
+}
+$('mute').onclick = () => { startSound(); muted = !muted; song.muted = muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------------- intro, countdown and buttons
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function show() {
+  mode = 'show'; $('intro').style.display = 'none'; controls.enabled = false; controls.target.set(0, 0.4, 0);
+  buildPicture(); start = performance.now();
+}
+$('go').onclick = async () => {
+  startSound(); $('go').style.display = 'none';
+  const name = BIRTHDAY_NAME || 'you';
+  const type = async (line) => { $('say').textContent = ''; for (const ch of line) { $('say').textContent += ch; await sleep(55); } await sleep(1400); };
+  for (const line of ['You said you like flowers.', 'So I tried to turn you into flowers,', 'and made you a garden of flowers to scroll and view.',
+    'Scroll, zoom and enjoy the view. 🌷']) await type(line);
+  $('say').className = 'wish'; await type('Happy Birthday, ' + name + '! 🎂'); await sleep(2000);
+  show();
 };
-if (DEFAULT_PHOTO) {
-  const img = new Image();
-  img.onload = () => { if (!userPicked) buildPicture(img); };
-  img.onerror = () => console.warn('Default photo not found: ' + DEFAULT_PHOTO);
-  img.src = DEFAULT_PHOTO;
-}
+$('replay').onclick = () => { startSound(); show(); };
+const load = (src, done) => { const img = new Image(); img.onload = () => done(img); img.src = src; };
+load(DEFAULT_PHOTO, (img) => { if (!photo) photo = img; });
+$('photo').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return; startSound();
+  load(URL.createObjectURL(f), (img) => { photo = img; show(); });
+};
 
-// ---------------- camera
-document.getElementById('replay').onclick = () => { start = performance.now(); controls.enabled = false; };
+// ---------------- camera and animation
 function cameraAt(t) {
   const k = Math.min(t / SPIRAL_TIME, 1), e = 1 - (1 - k) ** 2.2, a = -Math.PI * 2 * (1 - e);
   const r = 1 + 6 * e, h = 1.5 + 34 * (1 - e) ** 1.5;
@@ -257,6 +286,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); U.uScale.value = innerHeight * 1.2 * renderer.getPixelRatio();
 });
 renderer.setAnimationLoop(() => {
+  if (mode === 'intro') start = performance.now();
   const t = (performance.now() - start) / 1000, T = performance.now() / 1000; U.uTime.value = T;
   const END = SPIRAL_TIME + (petals ? 3 : 0);
   if (t < SPIRAL_TIME) cameraAt(t);
@@ -267,19 +297,19 @@ renderer.setAnimationLoop(() => {
     if (petals) { camera.position.set(0, 4, 12); controls.target.set(0, 4, 0); } else controls.target.set(0, 0.4, 0);
     controls.enabled = true;
   }
-  const go = petals ? Math.max(0, (t - SPIRAL_TIME) / 3) : 0;
+  const go = petals ? Math.max(0, (t - SPIRAL_TIME) / 4) : 0;
   if (petals) petals.material.uniforms.uGo.value = go;
-  bloom.strength = 0.45 * (1 - 0.95 * Math.min(go, 1));      // less glow so the face stays sharp
-  wish.style.opacity = THREE.MathUtils.clamp((t - SPIRAL_TIME) / 2, 0, 1);
+  bloom.strength = 0.45 * (1 - 0.93 * Math.min(go, 1));
   sparkles.rotation.y = T * 0.04; sparkles.position.y = Math.sin(T * 0.7) * 0.15;
   for (const b of bf) {
     const u = b.userData, a = u.a + T * u.sp;
     b.position.set(Math.cos(a) * u.r, u.h + Math.sin(T * 1.3 + u.a) * 0.2, Math.sin(a) * u.r);
-    b.rotation.y = -a;                      // face the flying direction
+    b.rotation.y = -a;
     const flap = Math.sin(T * u.f) * 1.1; u.right.rotation.z = flap; u.left.rotation.z = -flap;
   }
   if (controls.enabled) controls.update();
   composer.render();
+  renderer.autoClear = false; renderer.clearDepth(); renderer.render(face, camera); renderer.autoClear = true;
 });
 </script>
 </body>
